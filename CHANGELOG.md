@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.4
 
 - NuGet: updates now respect the project's target frameworks. `dotnet list package --outdated` reports the newest
   version whatever the project targets (ASP.NET Core 11.0.x to a net10.0 project), so updating failed with NU1202.
