@@ -35,6 +35,7 @@ import {
   galleryName,
   installedAdvisories,
   rowsFor as rowsIn,
+  transitiveOrigins,
   updateTarget as targetOf,
   versionChoices,
   type Row,
@@ -427,6 +428,10 @@ function renderRow(row: Row): HTMLElement {
   const meta: string[] = [];
   if (hit?.authors) meta.push(t('by {0}', hit.authors));
   if (hit?.totalDownloads !== undefined) meta.push(t('{0} downloads', formatDownloads(hit.totalDownloads)));
+  if (row.transitive) {
+    const via = [...new Set(transitiveOrigins(state.projects, row.key, rules).flatMap(o => o.via))].sort((a, b) => a.localeCompare(b));
+    if (via.length > 0) meta.push(t('via {0}', via.join(', ')));
+  }
 
   const right: Child[] = [];
   if (state.tab === 'browse') {
@@ -563,6 +568,19 @@ function renderDetails(): void {
 
   const transitiveOnly = installs.length === 0 && state.projects.some(p => p.packages.some(x => idKey(x.id) === key));
   if (transitiveOnly) children.push(h('div', { class: 'banner info' }, t('Transitively referenced: installing it adds a top-level reference.')));
+  const origins = transitiveOrigins(state.projects, key, rules);
+  if (origins.length > 0) {
+    // Origins that are packages of the project open their details; referenced projects (NuGet) are plain text.
+    const link = (project: ProjectState, via: string) =>
+      project.packages.some(p => p.isDirect && idKey(p.id) === idKey(via))
+        ? h('a', { href: '#', onclick: (e: Event) => { e.preventDefault(); select(via); } }, via)
+        : h('span', {}, via);
+    const list = (project: ProjectState, via: string[]) => via.flatMap((v, i) => (i > 0 ? [', ', link(project, v)] : [link(project, v)]));
+    children.push(h('div', { class: 'origins' },
+      h('h3', null, t('Brought in by')),
+      ...origins.map(o => h('div', { class: 'origin' }, origins.length > 1 && h('span', { class: 'dim' }, `${o.project.name}: `), ...list(o.project, o.via))),
+    ));
+  }
 
   // ----- Projects and actions -----
   const versionSelect = h('select', {

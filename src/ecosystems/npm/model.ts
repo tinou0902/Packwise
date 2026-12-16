@@ -39,21 +39,51 @@ export function parseTree(json: string, manifest: Manifest, member?: string): Pr
     if (pkg && !child.missing && child.version) pkg.resolved = child.version;
   }
   const seen = new Set<LsNode>();
+  /** Children of each installed package ("id@version"), merged over its occurrences: deduped ones list none. */
+  const graph = new Map<string, Set<string>>();
+  const ref = (id: string, n: LsNode) => `${id}@${n.version}`;
+  const usable = (n: LsNode) => !n.missing && !!n.version && !isLocal(n);
   const walk = (deps: Record<string, LsNode> | undefined) => {
     for (const [id, child] of Object.entries(deps ?? {})) {
-      if (seen.has(child) || child.missing || !child.version || isLocal(child)) continue;
+      if (seen.has(child) || !usable(child)) continue;
       seen.add(child);
       const pkg = data.packages.get(id);
       if (!pkg) {
-        data.packages.set(id, { id, requested: '', resolved: child.version, latest: '', isDirect: false, vulnerabilities: [] });
-      } else if (!pkg.isDirect && compareVersions(pkg.resolved, child.version) < 0) {
-        pkg.resolved = child.version;
+        data.packages.set(id, { id, requested: '', resolved: child.version!, latest: '', isDirect: false, vulnerabilities: [] });
+      } else if (!pkg.isDirect && compareVersions(pkg.resolved, child.version!) < 0) {
+        pkg.resolved = child.version!;
       }
+      let children = graph.get(ref(id, child));
+      if (!children) graph.set(ref(id, child), (children = new Set()));
+      for (const [dep, n] of Object.entries(child.dependencies ?? {})) if (usable(n)) children.add(ref(dep, n));
       walk(child.dependencies);
     }
   };
   walk(node.dependencies);
+  applyOrigins(data, graph, Object.entries(node.dependencies ?? {}).filter(([id, n]) => usable(n) && data.packages.get(id)?.isDirect).map(([id, n]) => ref(id, n)));
   return data;
+}
+
+/** Fills `via` on the transitive packages from the graph of the installed packages ("id@version" → children). */
+function applyOrigins(data: ProjectData, graph: ReadonlyMap<string, ReadonlySet<string>>, roots: readonly string[]): void {
+  const idOf = (ref: string) => ref.slice(0, ref.lastIndexOf('@'));
+  const via = new Map<string, Set<string>>();
+  for (const root of roots) {
+    const seen = new Set([root]);
+    const queue = [...(graph.get(root) ?? [])];
+    for (let dep = queue.shift(); dep !== undefined; dep = queue.shift()) {
+      if (seen.has(dep)) continue;
+      seen.add(dep);
+      let set = via.get(idOf(dep));
+      if (!set) via.set(idOf(dep), (set = new Set()));
+      set.add(idOf(root));
+      queue.push(...(graph.get(dep) ?? []));
+    }
+  }
+  for (const [id, roots] of via) {
+    const pkg = data.packages.get(id);
+    if (pkg && !pkg.isDirect) pkg.via = [...roots].sort((a, b) => a.localeCompare(b));
+  }
 }
 
 interface OutdatedEntry {

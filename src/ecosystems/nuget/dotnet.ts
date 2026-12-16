@@ -1,6 +1,8 @@
+import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import type { LoadResult, Source } from '../../ecosystem.ts';
+import type { LoadResult, ProjectData, Source } from '../../ecosystem.ts';
 import { ensureSuccess, run as runCli, type RunResult } from '../../process.ts';
+import { applyAssets } from './assets.ts';
 import { applyOutdated, applyVulnerable, latestVersions, parseList } from './model.ts';
 
 /** Runs the `dotnet` CLI in `cwd`; never rejects on a non-zero exit code. */
@@ -46,7 +48,28 @@ export async function loadProject(projectFile: string): Promise<LoadResult> {
   else warnings.push('outdated');
   if (vulnerable.code === 0 && vulnerable.stdout) applyVulnerable(data, vulnerable.stdout);
   else warnings.push('vulnerable');
+  await applyAssetsOf(projectFile, data);
   return { data, warnings };
+}
+
+/**
+ * Origins of the transitive packages, from the restore's assets file: obj/project.assets.json, else wherever
+ * MSBuild puts it (artifacts output, custom intermediate folder). Without it, origins stay unknown.
+ */
+async function applyAssetsOf(projectFile: string, data: ProjectData): Promise<void> {
+  const read = (file: string) => fs.readFile(file, 'utf8');
+  try {
+    let json = await read(path.join(path.dirname(projectFile), 'obj', 'project.assets.json')).catch(() => undefined);
+    if (json === undefined) {
+      const r = await inProject(projectFile, ['msbuild', projectFile, '-getProperty:ProjectAssetsFile']);
+      const file = r.code === 0 ? r.stdout.trim() : '';
+      if (!file) return;
+      json = await read(file);
+    }
+    applyAssets(data, json);
+  } catch {
+    // Unreadable or unexpected assets file: origins stay unknown.
+  }
 }
 
 /** Latest version of each top-level package including prereleases (normalized id → version). */

@@ -6,6 +6,9 @@
   version whatever the project targets (ASP.NET Core 11.0.x to a net10.0 project), so updating failed with NU1202.
   The latest versions are now the newest ones whose dependency groups support every framework of the project, and
   the version picker flags the others as incompatible and never offers them as "Latest stable".
+- Transitive packages show where they come from: the direct references that pull them in, as "via …" in the list
+  and under "Brought in by" in the details, where each origin opens its package. NuGet reads the restore's
+  `project.assets.json` (referenced projects count as origins), npm the `npm ls` tree, PyPI `uv.lock`.
 
 ## 0.5.3
 

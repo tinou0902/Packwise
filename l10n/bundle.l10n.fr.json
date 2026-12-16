@@ -60,6 +60,8 @@
   "Top-level packages ({0})": "Packages de niveau supérieur ({0})",
   "Transitive packages ({0})": "Packages transitifs ({0})",
   "Transitively referenced: installing it adds a top-level reference.": "Référencé de manière transitive : l'installer ajoute une référence de niveau supérieur.",
+  "Brought in by": "Apporté par",
+  "via {0}": "via {0}",
   "Uninstall": "Désinstaller",
   "Uninstall {0} from {1}?": "Désinstaller {0} de {1} ?",
   "Uninstalling {0} from {1}…": "Désinstallation de {0} de {1}…",

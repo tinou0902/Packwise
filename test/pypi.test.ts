@@ -178,6 +178,8 @@ test('project data from uv.lock', () => {
   });
   assert.equal(data.packages.get('rich')!.id, 'Rich');
   assert.equal(data.packages.get('rich')!.requested, '~=13.0');
+  const via = Object.fromEntries([...data.packages].filter(([, p]) => p.via).map(([k, p]) => [k, p.via]));
+  assert.deepEqual(via, { anyio: ['httpx'], certifi: ['httpx'], h2: ['httpx'], numpy: ['pytest'] });
 });
 
 test('declared packages only without a lock', () => {

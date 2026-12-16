@@ -9,6 +9,7 @@ import {
   installedAdvisories,
   isVulnerable,
   rowsFor,
+  transitiveOrigins,
   updateTarget,
   versionChoices,
   type ListInput,
@@ -158,4 +159,17 @@ test('installed advisories of a row: all projects, without duplicates', () => {
   const row = (id: string) => ({ id, key: rules.normalizeId(id), installs: [] });
   assert.deepEqual(installedAdvisories(row('Serilog'), list, rules), [high, low]);
   assert.deepEqual(installedAdvisories(row('xunit'), list, rules), []);
+});
+
+test('origins of a transitive package, per project', () => {
+  const withVia = [
+    project('App', [pkg('Serilog', '3.0.0'), pkg('System.Memory', '4.5.5', { isDirect: false, via: ['Serilog'] })]),
+    project('Lib', [pkg('System.Memory', '4.5.5', { isDirect: false })]),
+    project('Web', [pkg('system.memory', '4.5.5', { isDirect: false, via: ['Api.csproj', 'Dapper'] })]),
+  ];
+  assert.deepEqual(transitiveOrigins(withVia, 'system.memory', rules).map(o => [o.project.name, o.via]), [
+    ['App', ['Serilog']],
+    ['Web', ['Api.csproj', 'Dapper']],
+  ]);
+  assert.deepEqual(transitiveOrigins(withVia, 'serilog', rules), [], 'direct references have no origin');
 });

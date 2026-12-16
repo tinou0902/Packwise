@@ -33,6 +33,11 @@ export interface Package {
   isDirect: boolean;
   /** Kind of a direct reference other than a regular one, shown as a badge (npm: "dev", "peer", "optional"; PyPI: a dependency group or "[extra]"). */
   kind?: string;
+  /**
+   * Transitive packages: the direct references (packages, or referenced projects for NuGet) whose dependencies pull
+   * it in. undefined = unknown.
+   */
+  via?: string[];
   vulnerabilities: Advisory[];
 }
 

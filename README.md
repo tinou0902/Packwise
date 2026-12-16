@@ -44,7 +44,7 @@ editor title of an open one, and in the command palette. The `packwise.ecosystem
 | Tab | Content |
 |---|---|
 | **Browse** | Search the package sources (infinite scroll); installed versions and updates are shown on each row |
-| **Installed** | Top-level packages, then transitive ones (collapsed); the tab shows their count and, in red, the number of vulnerable packages |
+| **Installed** | Top-level packages, then transitive ones (collapsed), each with the direct references that bring it in; the tab shows their count and, in red, the number of vulnerable packages |
 | **Updates** | Outdated top-level packages, with check boxes and **Update** for several packages at once |
 | **Consolidate** | Packages installed with different versions across the projects |
 
