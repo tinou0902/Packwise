@@ -20,7 +20,7 @@ const pkg = (id: string, resolved: string, extra: Partial<InstalledPackage> = {}
 
 const project = (name: string, packages: InstalledPackage[]): ProjectState => ({
   uri: `file:///${name}.csproj`, name, path: `${name}.csproj`, loading: false, error: '', warnings: [],
-  notice: '', packages,
+  notice: '', groups: [], packages,
 });
 
 const projects = [
@@ -94,6 +94,21 @@ test('versionChoices: shortcuts, then visible versions newest first with their f
     { kind: 'latestPrerelease', value: '3.0.0-beta' },
     { kind: 'version', value: '3.0.0-beta', flags: [] },
   ]);
+});
+
+test('versionChoices flags the versions the selected projects cannot use and skips them as shortcuts', () => {
+  const v = (version: string, group: string): VersionDetails => ({
+    id: 'A', version, listed: true, title: '', description: '', authors: '', tags: [], iconUrl: '', projectUrl: '',
+    licenseUrl: '', licenseExpression: '', published: '', vulnerabilities: [], dependencies: [{ group, packages: [] }],
+  });
+  const versions = [v('10.0.0', 'net10.0'), v('10.0.1', 'net10.0'), v('11.0.1', 'net11.0')];
+  assert.deepEqual(versionChoices(versions, ['10.0.0'], false, rules, ['net10.0']), [
+    { kind: 'latestStable', value: '10.0.1' },
+    { kind: 'version', value: '11.0.1', flags: ['incompatible'] },
+    { kind: 'version', value: '10.0.1', flags: [] },
+    { kind: 'version', value: '10.0.0', flags: [] },
+  ]);
+  assert.deepEqual(versionChoices(versions, [], false, rules)[0], { kind: 'latestStable', value: '11.0.1' });
 });
 
 test('formatDownloads and galleryName', () => {

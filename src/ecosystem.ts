@@ -14,6 +14,11 @@ export interface PackageRules {
   /** Orders two versions (negative when `a` is older). */
   compareVersions(a: string, b: string): number;
   isPrerelease(version: string): boolean;
+  /**
+   * Can a project resolved for `groups` (its target frameworks) use this version? Only for ecosystems whose
+   * CLI reports updates the project cannot take (NuGet); absent means always.
+   */
+  supports?(version: VersionDetails, groups: readonly string[]): boolean;
 }
 
 export interface Package {

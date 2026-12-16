@@ -25,6 +25,8 @@ export interface ProjectState {
   warnings: string[];
   /** Information about the project (read-only…), already localized. */
   notice: string;
+  /** Groups the packages are resolved for (target frameworks for NuGet). */
+  groups: string[];
   packages: InstalledPackage[];
 }
 

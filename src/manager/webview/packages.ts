@@ -190,7 +190,7 @@ function unfilteredRows(tab: Tab, input: ListInput): { rows: Row[]; transitive: 
   }
 }
 
-export type VersionFlag = 'vulnerable' | 'deprecated' | 'unlisted';
+export type VersionFlag = 'vulnerable' | 'deprecated' | 'unlisted' | 'incompatible';
 
 /** One entry of the version picker; the caller turns `kind` and `flags` into a localized label. */
 export type VersionChoice =
@@ -200,20 +200,23 @@ export type VersionChoice =
 /**
  * Versions offered by the picker, newest first, after the "latest stable" and "latest prerelease" shortcuts.
  * Hidden: unlisted versions and, unless allowed, prereleases (installed versions are always kept).
+ * `groups`: those of the selected projects; versions some of them cannot use are flagged, and never a shortcut.
  */
 export function versionChoices(
   versions: readonly VersionDetails[],
   installedVersions: readonly string[],
   prerelease: boolean,
-  { compareVersions, isPrerelease }: PackageRules,
+  { compareVersions, isPrerelease, supports }: PackageRules,
+  groups: readonly string[] = [],
 ): VersionChoice[] {
   const installed = new Set(installedVersions.map(lower));
   const keep = versions
     .filter(v => installed.has(lower(v.version)) || (v.listed && (prerelease || !isPrerelease(v.version))))
     .reverse();
+  const supported = (v: VersionDetails) => !supports || groups.length === 0 || supports(v, groups);
   const choices: VersionChoice[] = [];
-  const stable = keep.find(v => !isPrerelease(v.version));
-  const pre = keep.find(v => isPrerelease(v.version));
+  const stable = keep.find(v => !isPrerelease(v.version) && supported(v));
+  const pre = keep.find(v => isPrerelease(v.version) && supported(v));
   if (stable) choices.push({ kind: 'latestStable', value: stable.version });
   if (prerelease && pre && (!stable || compareVersions(pre.version, stable.version) > 0))
     choices.push({ kind: 'latestPrerelease', value: pre.version });
@@ -222,6 +225,7 @@ export function versionChoices(
     if (v.vulnerabilities.length > 0) flags.push('vulnerable');
     if (v.deprecation) flags.push('deprecated');
     if (!v.listed) flags.push('unlisted');
+    if (!supported(v)) flags.push('incompatible');
     choices.push({ kind: 'version', value: v.version, flags });
   }
   return choices;

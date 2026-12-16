@@ -530,7 +530,8 @@ function renderDetails(): void {
   const installs = installsOf(key);
   const installedVersions = installs.map(i => installedVersion(i.pkg));
   const versions = summary?.versions ?? [];
-  const choices = versionChoices(versions, installedVersions, state.prerelease, rules);
+  const groups = [...new Set(state.projects.filter(p => state.checkedProjects.has(p.uri)).flatMap(p => p.groups))];
+  const choices = versionChoices(versions, installedVersions, state.prerelease, rules, groups);
 
   // Default version: the update target, else the latest stable (or prerelease when allowed).
   if (!state.selectedVersion || (versions.length > 0 && !choices.some(c => lower(c.value) === lower(state.selectedVersion!)))) {

@@ -50,6 +50,7 @@ export const WEBVIEW_STRINGS = [
   'This package version is deprecated.',
   'Alternate package:',
   'unlisted',
+  'incompatible',
   'deprecated',
   'vulnerable',
   'not installed',
