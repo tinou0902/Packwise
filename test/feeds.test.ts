@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { PackageFeed, SearchHit, Source, VersionDetails } from '../src/ecosystem.ts';
-import { Feeds } from '../src/feeds.ts';
+import { nugetRules } from '../src/ecosystems/nuget/rules.ts';
+import { Feeds, latestSupported } from '../src/feeds.ts';
 
 const hit = (id: string, source: string): SearchHit => ({
   id, version: '1.0.0', title: id, description: '', authors: '', owners: '', iconUrl: '',
@@ -70,4 +71,18 @@ test('no configured source falls back to the default sources', () => {
   assert.deepEqual(f.names, ['broken']);
   f.setSources([]);
   assert.deepEqual(f.names, ['nuget.org', 'private']);
+});
+
+test('latestSupported falls back to the highest version the project supports', () => {
+  const v = (version: string, group: string, listed = true): VersionDetails => ({
+    ...details('JwtBearer', version), listed, dependencies: [{ group, packages: [] }],
+  });
+  const history = [v('10.0.0', 'net10.0'), v('10.0.1', 'net10.0'), v('10.0.2', 'net10.0', false), v('11.0.0-rc.1', 'net11.0'), v('11.0.1', 'net11.0')];
+  assert.equal(latestSupported(history, '10.0.0', '11.0.1', ['net10.0'], nugetRules), '10.0.1');
+  assert.equal(latestSupported(history, '10.0.1', '11.0.1', ['net10.0'], nugetRules), '');
+  assert.equal(latestSupported(history, '10.0.0', '11.0.1', ['net11.0'], nugetRules), '11.0.1');
+  // A version missing from the history (another source) is kept.
+  assert.equal(latestSupported(history, '10.0.0', '12.0.0', ['net10.0'], nugetRules), '12.0.0');
+  // Rules without framework support keep the reported version.
+  assert.equal(latestSupported(history, '10.0.0', '11.0.1', ['net10.0'], { ...nugetRules, supports: undefined }), '11.0.1');
 });

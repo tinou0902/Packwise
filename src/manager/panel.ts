@@ -3,9 +3,9 @@ import * as vscode from 'vscode';
 import { forEachLimited, PromiseCache } from '../cache.ts';
 import { errorMessage } from '../errors.ts';
 import type { Ecosystem } from '../ecosystem.ts';
-import { Feeds } from '../feeds.ts';
+import { Feeds, latestSupported } from '../feeds.ts';
 import type { Root, Roots } from '../workspace.ts';
-import { ALL_SOURCES, type ProjectState, type ToHost, type ToWebview } from './protocol.ts';
+import { ALL_SOURCES, type InstalledPackage, type ProjectState, type ToHost, type ToWebview } from './protocol.ts';
 import { WEBVIEW_STRINGS } from './strings.ts';
 
 const PAGE_SIZE = 25;
@@ -59,6 +59,8 @@ export class ManagerPanel {
   private readonly roots: Roots;
   private readonly ecosystem: Ecosystem;
   private readonly feeds: Feeds;
+  /** Settles once the configured sources are known. */
+  private sourcesLoaded: Promise<void> = Promise.resolve();
   private readonly panel: vscode.WebviewPanel;
   /** Root file of the panel. */
   private readonly root: vscode.Uri;
@@ -166,10 +168,13 @@ export class ManagerPanel {
     return this.feeds.names.map(name => ({ name }));
   }
 
-  private async loadSources(): Promise<void> {
-    // Unreadable configuration: the ecosystem's default sources.
-    this.feeds.setSources(await this.ecosystem.sources(this.root.fsPath).catch(() => []));
-    this.post({ type: 'sources', sources: this.sourceList() });
+  private loadSources(): Promise<void> {
+    this.sourcesLoaded = (async () => {
+      // Unreadable configuration: the ecosystem's default sources.
+      this.feeds.setSources(await this.ecosystem.sources(this.root.fsPath).catch(() => []));
+      this.post({ type: 'sources', sources: this.sourceList() });
+    })();
+    return this.sourcesLoaded;
   }
 
   // ---------- Projects ----------
@@ -208,6 +213,7 @@ export class ManagerPanel {
       error: '',
       warnings: [],
       notice: '',
+      groups: [],
       packages: [],
     };
     this.states.set(key, { ...current, ...patch });
@@ -240,12 +246,34 @@ export class ManagerPanel {
         notice: warnings.includes('readOnly')
           ? vscode.l10n.t('Read-only: this project is managed by another package manager, use it to change its packages.')
           : '',
-        packages: [...data.packages.values()].map(p => ({ ...p, latestPrerelease: pre.get(this.ecosystem.normalizeId(p.id)) ?? '' })),
+        groups: data.groups,
+        packages: await this.supportedUpdates(
+          [...data.packages.values()].map(p => ({ ...p, latestPrerelease: pre.get(this.ecosystem.normalizeId(p.id)) ?? '' })),
+          data.groups,
+        ),
       });
     } catch (e) {
-      this.setState(uri, { loading: false, error: errorMessage(e), warnings: [], notice: '', packages: [] });
+      this.setState(uri, { loading: false, error: errorMessage(e), warnings: [], notice: '', groups: [], packages: [] });
     }
     this.postProjects();
+  }
+
+  /**
+   * Brings the latest versions down to those the project supports (its target frameworks for NuGet), from the
+   * version history of the sources; a package the sources cannot tell about keeps the reported versions.
+   */
+  private async supportedUpdates(packages: InstalledPackage[], groups: string[]): Promise<InstalledPackage[]> {
+    if (!this.ecosystem.supports || groups.length === 0) return packages;
+    await this.sourcesLoaded;
+    return Promise.all(
+      packages.map(async p => {
+        if (!p.latest && !p.latestPrerelease) return p;
+        const versions = await this.feeds.versions(p.id);
+        if (!versions) return p;
+        const supported = (latest: string) => latest && latestSupported(versions, p.resolved, latest, groups, this.ecosystem);
+        return { ...p, latest: supported(p.latest), latestPrerelease: supported(p.latestPrerelease) };
+      }),
+    );
   }
 
   private scheduleReload(uri: vscode.Uri | undefined): void {

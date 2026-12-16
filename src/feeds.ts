@@ -1,5 +1,5 @@
 import { errorMessage } from './errors.ts';
-import type { Ecosystem, PackageFeed, SearchHit, Source, VersionDetails } from './ecosystem.ts';
+import type { Ecosystem, PackageFeed, PackageRules, SearchHit, Source, VersionDetails } from './ecosystem.ts';
 
 export interface SearchPage {
   hits: SearchHit[];
@@ -61,6 +61,15 @@ export class Feeds {
     return page;
   }
 
+  /** Version history of a package from the first source (in configured order) that knows it; undefined if none does. */
+  async versions(id: string): Promise<VersionDetails[] | undefined> {
+    for (const c of this.clients(undefined)) {
+      const versions = await c.versions(id).catch(() => undefined);
+      if (versions) return versions;
+    }
+    return undefined;
+  }
+
   /** Search hit and version history of a package, from the first source (in configured order) that knows it. */
   async summary(id: string, prerelease: boolean, source: string | undefined): Promise<Summary> {
     let firstError: string | undefined;
@@ -75,4 +84,27 @@ export class Feeds {
     }
     return { found: false, error: firstError };
   }
+}
+
+/**
+ * Highest version up to `latest` that a project resolved for `groups` can use, above `resolved` ("" when there is
+ * none): the latest version the package manager reported may not support the project. `latest` itself when the
+ * history does not have it (reported by another source) or the rules cannot tell.
+ */
+export function latestSupported(
+  versions: readonly VersionDetails[],
+  resolved: string,
+  latest: string,
+  groups: readonly string[],
+  { compareVersions, isPrerelease, supports }: PackageRules,
+): string {
+  if (!supports || !versions.some(v => compareVersions(v.version, latest) === 0)) return latest;
+  const prerelease = isPrerelease(latest);
+  let best = '';
+  for (const v of versions) {
+    if (!v.listed || (!prerelease && isPrerelease(v.version))) continue;
+    if (compareVersions(v.version, latest) > 0 || (resolved && compareVersions(v.version, resolved) <= 0)) continue;
+    if ((!best || compareVersions(best, v.version) < 0) && supports(v, groups)) best = v.version;
+  }
+  return best;
 }

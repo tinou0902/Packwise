@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- NuGet: updates now respect the project's target frameworks. `dotnet list package --outdated` reports the newest
+  version whatever the project targets (ASP.NET Core 11.0.x to a net10.0 project), so updating failed with NU1202.
+  The latest versions are now the newest ones whose dependency groups support every framework of the project, and
+  the version picker flags the others as incompatible and never offers them as "Latest stable".
+
 ## 0.5.3
 
 - First release on the VS Code Marketplace, under the `sporange-dev` publisher (extension ID
