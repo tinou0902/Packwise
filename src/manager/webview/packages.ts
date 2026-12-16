@@ -127,6 +127,14 @@ function directPackages(projects: readonly ProjectState[], rules: PackageRules):
 
 const sortById = (a: Row, b: Row) => a.id.localeCompare(b.id);
 
+/** Where a transitive package (normalized id) comes from: per project, the direct references that pull it in. */
+export function transitiveOrigins(projects: readonly ProjectState[], key: string, rules: PackageRules): { project: ProjectState; via: string[] }[] {
+  return projects.flatMap(project => {
+    const pkg = project.packages.find(p => !p.isDirect && rules.normalizeId(p.id) === key);
+    return pkg?.via && pkg.via.length > 0 ? [{ project, via: pkg.via }] : [];
+  });
+}
+
 /**
  * A row's package has a known vulnerability: an installed version of it (direct or transitive) in the projects, or,
  * for a search result, its latest version.

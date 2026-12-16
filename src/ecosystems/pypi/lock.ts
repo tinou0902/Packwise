@@ -62,8 +62,8 @@ export function projectData(pyproject: PyProject, lock?: Lock): ProjectData {
   }
   if (!lock) return { groups: [], packages };
 
-  const visited = new Set<string>();
-  const visit = (entry: LockPackage | undefined, extras: readonly string[]) => {
+  // Walked once per declared dependency, so that each transitive package knows every origin.
+  const visit = (entry: LockPackage | undefined, extras: readonly string[], origin: string, visited: Set<string>) => {
     if (!entry || !fromRegistry(entry)) return;
     const key = normalizeName(entry.name);
     const pkg = packages.get(key);
@@ -72,15 +72,20 @@ export function projectData(pyproject: PyProject, lock?: Lock): ProjectData {
     } else if (!pkg.resolved || comparePep440(pkg.resolved, entry.version!) < 0) {
       pkg.resolved = entry.version!;
     }
+    const found = packages.get(key)!;
+    if (!found.isDirect && !found.via?.includes(origin)) found.via = [...(found.via ?? []), origin].sort((a, b) => a.localeCompare(b));
     const deps = [...(entry.dependencies ?? []), ...extras.flatMap(x => entry['optional-dependencies']?.[x] ?? [])];
     for (const d of deps) {
       const target = entryOf(lock, d.name, d.version);
       const id = `${target?.name}@${target?.version}[${(d.extra ?? []).join(',')}]`;
       if (visited.has(id)) continue;
       visited.add(id);
-      visit(target, d.extra ?? []);
+      visit(target, d.extra ?? [], origin, visited);
     }
   };
-  for (const d of declared.values()) visit(entryOf(lock, d.requirement.name), d.requirement.extras);
+  for (const d of declared.values()) {
+    const name = d.requirement.name;
+    visit(entryOf(lock, name), d.requirement.extras, name, new Set());
+  }
   return { groups: [], packages };
 }

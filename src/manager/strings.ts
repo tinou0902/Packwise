@@ -55,6 +55,8 @@ export const WEBVIEW_STRINGS = [
   'vulnerable',
   'not installed',
   'Transitively referenced: installing it adds a top-level reference.',
+  'Brought in by',
+  'via {0}',
   'Several versions of this package are installed.',
   'Package details unavailable: {0}',
   'Packages installed in several versions are shown here.',

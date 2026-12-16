@@ -104,6 +104,23 @@ test('npm ls tree: direct, transitive, workspace subtree', () => {
   assert.throws(() => parseTree(LS, {}, 'nope'));
 });
 
+test('npm ls tree: origins of transitive packages, deduped nodes included', () => {
+  assert.deepEqual(parseTree(LS, { dependencies: { react: '^18.0.0' } }, 'app').packages.get('loose-envify')!.via, ['react']);
+  // npm lists a deduped package once with its children, then by version only.
+  const ls = JSON.stringify({
+    dependencies: {
+      a: { version: '1.0.0', dependencies: { shared: { version: '2.0.0' } } },
+      b: { version: '1.0.0', dependencies: { shared: { version: '2.0.0', dependencies: { leaf: { version: '3.0.0' } } } } },
+      extraneous: { version: '1.0.0', dependencies: { other: { version: '1.0.0' } } },
+    },
+  });
+  const data = parseTree(ls, { dependencies: { a: '^1.0.0', b: '^1.0.0' } });
+  assert.deepEqual(data.packages.get('shared')!.via, ['a', 'b']);
+  assert.deepEqual(data.packages.get('leaf')!.via, ['a', 'b']);
+  assert.equal(data.packages.get('a')!.via, undefined);
+  assert.equal(data.packages.get('other')!.via, undefined, 'only declared dependencies are origins');
+});
+
 test('npm outdated and audit', () => {
   const data = parseTree(LS, { dependencies: { react: '^18.0.0' } }, 'app');
   applyOutdated(data, JSON.stringify({
